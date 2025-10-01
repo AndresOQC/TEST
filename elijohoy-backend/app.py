@@ -132,17 +132,23 @@ def setup_jwt_callbacks(jwt):
     @jwt.invalid_token_loader
     def invalid_token_callback(error):
         """Handle invalid token"""
+        logger = structlog.get_logger()
+        logger.error("Invalid token received", error=str(error))
         return jsonify({
             'error': 'invalid_token',
-            'message': 'Invalid token'
+            'message': 'Invalid token',
+            'details': str(error)
         }), 401
     
     @jwt.unauthorized_loader
     def missing_token_callback(error):
         """Handle missing token"""
+        logger = structlog.get_logger()
+        logger.error("Missing token", error=str(error))
         return jsonify({
             'error': 'missing_token',
-            'message': 'Authorization token is required'
+            'message': 'Authorization token is required',
+            'details': str(error)
         }), 401
     
     @jwt.revoked_token_loader

@@ -106,9 +106,10 @@ def register():
 
         db.session.commit()
 
-        # Create tokens
-        access_token = create_access_token(identity=usuario.id)
-        refresh_token = create_refresh_token(identity=usuario.id)
+        # Create tokens - convert user ID to string for JWT subject
+        user_id_str = str(usuario.id)
+        access_token = create_access_token(identity=user_id_str)
+        refresh_token = create_refresh_token(identity=user_id_str)
 
         # Create session token
         session_token, _ = Token.crear_session_token(
@@ -191,9 +192,10 @@ def login():
         usuario.reset_intentos_fallidos()
         db.session.commit()
         
-        # Create tokens
-        access_token = create_access_token(identity=usuario.id)
-        refresh_token = create_refresh_token(identity=usuario.id)
+        # Create tokens - convert user ID to string for JWT subject
+        user_id_str = str(usuario.id)
+        access_token = create_access_token(identity=user_id_str)
+        refresh_token = create_refresh_token(identity=user_id_str)
 
         # Create session token
         session_token, _ = Token.crear_session_token(
@@ -235,10 +237,12 @@ def update_profile():
     """Update student profile"""
     if request.method == 'OPTIONS':
         return '', 200
-    user_id = get_jwt_identity()
+    user_id_str = get_jwt_identity()
     data = request.get_json()
 
     try:
+        # Convert string user ID back to integer
+        user_id = int(user_id_str) if user_id_str else None
         usuario = Usuario.query.get(user_id)
         if not usuario:
             return jsonify({
@@ -300,23 +304,39 @@ def update_profile():
             'message': 'Error interno del servidor'
         }), 500
 
-@auth_bp.route('/me', methods=['GET'])
+@auth_bp.route('/me', methods=['GET', 'OPTIONS'])
 @jwt_required()
 def get_current_user():
     """Get current user information"""
+    if request.method == 'OPTIONS':
+        return '', 200
     try:
-        user_id = get_jwt_identity()
-        logger.info(f"JWT recibido en /me: {user_id}")
+        user_id_str = get_jwt_identity()
+        
+        if not user_id_str:
+            return jsonify({
+                'success': False,
+                'error': 'INVALID_TOKEN',
+                'message': 'Token inválido'
+            }), 401
+        
+        # Convert string user ID back to integer
+        try:
+            user_id = int(user_id_str)
+        except (ValueError, TypeError):
+            return jsonify({
+                'success': False,
+                'error': 'INVALID_TOKEN',
+                'message': 'Token inválido'
+            }), 401
+        
         usuario = Usuario.query.get(user_id)
         if not usuario:
-            logger.warning(f"Usuario no encontrado para el id: {user_id}")
             return jsonify({
                 'success': False,
                 'error': 'USER_NOT_FOUND',
                 'message': 'Usuario no encontrado'
             }), 404
-
-        logger.info(f"Usuario encontrado: {usuario.email}")
         return jsonify({
             'success': True,
             'data': {
@@ -336,10 +356,12 @@ def get_current_user():
 @jwt_required()
 def logout():
     """Logout user"""
-    user_id = get_jwt_identity()
+    user_id_str = get_jwt_identity()
     jti = get_jwt()['jti']
     
     try:
+        # Convert string user ID back to integer
+        user_id = int(user_id_str) if user_id_str else None
         # Revoke all user tokens
         Token.revocar_todos_usuario(usuario_id=user_id, tipos=['session', 'refresh'])
 
@@ -368,9 +390,11 @@ def refresh_access_token():
     if request.method == 'OPTIONS':
         return '', 200
     try:
-        identity = get_jwt_identity()
-        new_access = create_access_token(identity=identity)
-        usuario = Usuario.query.get(identity)
+        user_id_str = get_jwt_identity()
+        new_access = create_access_token(identity=user_id_str)
+        # Convert string user ID back to integer for database query
+        user_id = int(user_id_str) if user_id_str else None
+        usuario = Usuario.query.get(user_id) if user_id else None
         return jsonify({
             'success': True,
             'message': 'Token refreshed',
