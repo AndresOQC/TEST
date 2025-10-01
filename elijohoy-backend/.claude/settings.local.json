@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//c/Webs/TEST-VOCACIONAL/**)"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}
